@@ -47,9 +47,12 @@ export function parseRate(r: string | undefined): number {
     return b ? a / b : a || 0;
 }
 
-/** Display size (rotation applied), frame rate, video duration and an exact frame count. */
-export async function probe(file: string): Promise<Probe> {
-    const r = await run('ffprobe', ['-v', 'error', '-count_frames', '-print_format', 'json', '-show_streams', '-show_format', file]);
+/**
+ * Display size (rotation applied), frame rate, video duration and an exact frame count. With `countFrames: false`
+ * nothing is decoded and `frames` is estimated from the duration (for a caller that already knows the count).
+ */
+export async function probe(file: string, o: { countFrames?: boolean } = {}): Promise<Probe> {
+    const r = await run('ffprobe', ['-v', 'error', ...(o.countFrames === false ? [] : ['-count_frames']), '-print_format', 'json', '-show_streams', '-show_format', file]);
     if (r.code !== 0) throw new ToolError(`ffprobe could not read ${file}: ${r.stderr.trim().slice(-300)}`);
     const j = JSON.parse(r.stdout.toString());
     const v = (j.streams ?? []).find((s: any) => s.codec_type === 'video');

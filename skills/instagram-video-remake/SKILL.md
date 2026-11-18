@@ -91,7 +91,7 @@ Show the user frames and the comparison video at every review point; do not desc
 | Command | Does |
 |---|---|
 | `doctor` | checks tools, server, nodes, models |
-| `init <run> --source --identity --consent [--character]` | creates the run folder |
+| `init <run> (--source \| --from-breakdown) --identity --consent [--character]` | creates the run folder |
 | `scenes <run> [--set f1,f2]` | the source's shots as exact frame ranges (cuts measured at init) |
 | `swap <run> --shot (--scene n [--start] \| --start --duration) [...]` | regenerates one stretch with the person replaced |
 | `continue <run> --shot --after --seconds --prompt` | extends a shot |
@@ -115,8 +115,11 @@ One command at a time per run folder: a second one is refused while the first is
 - Do not hand-edit graphs; change a command option. The kept settings are in the code.
 - Re-detecting a lost subject (`--recover`) is only for shots with one person: it can jump to
   someone else.
-- Plan stretches on the measured cuts (`--scene`), not on breakdown times: those are off by a
-  frame or two, and one frame of the original person at a cut is visible.
+- Plan stretches on the source's frame cuts (`--scene`), never on times typed by hand: one frame of
+  the original person at a cut is visible. When a breakdown of the same video exists, start with
+  `init <run> --from-breakdown <breakdown folder>`: the run takes the breakdown's working file and
+  its exact frame cuts (reviewed there), and measures nothing again. It refuses a breakdown made
+  before frame cuts or whose file changed; then use `--source`. `scenes --set` still overrides.
 - 24 fps material carried at 30 fps repeats one frame in five. `swap` sends the model only the
   distinct frames and `place` repeats them where the source did. Sending all of them let the
   model's own 30->24 resampling drop real frames and keep repeats: the motion stalled two frames

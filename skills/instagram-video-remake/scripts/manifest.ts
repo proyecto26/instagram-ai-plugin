@@ -77,7 +77,9 @@ export interface Manifest {
         /** Exact frame count, and the frames where a new shot starts (measured, or set by hand with `scenes --set`). */
         frames?: number;
         cuts?: number[];
-        cutsBy?: 'measured' | 'hand';
+        cutsBy?: 'measured' | 'hand' | 'imported';
+        /** Set when the run started from a breakdown (`init --from-breakdown`): its folder, analysis and working file. */
+        importedFrom?: { breakdown: string; analysisId: string; sha256: string };
         /** Every frame sits on the constant-rate grid (checked once; frame numbers and times agree). */
         evenTiming?: boolean;
     };

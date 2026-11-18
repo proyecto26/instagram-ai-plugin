@@ -24,7 +24,7 @@ const HELP = `instagram-video-remake — replace a person in a video, keep every
   doctor [--comfy-url <url>]
       Check ffmpeg, the ComfyUI server, the node pack and the seven model files.
 
-  init <run-folder> --source <video> --identity <photo> --consent "<statement>" [--character "<card>"]
+  init <run-folder> (--source <video> | --from-breakdown <breakdown-folder>) --identity <photo> --consent "<statement>" [--character "<card>"]
       Start a remake. --consent is your own statement that the person in the photo agreed to appear
       in this video and that you may reuse the source. It is stored in remake.json.
 
@@ -187,23 +187,28 @@ async function doctor(f: Flags): Promise<void> {
 
 async function init(pos: string[], f: Flags): Promise<void> {
     const run = pos[0];
-    if (!run) throw new Error('Usage: init <run-folder> --source <video> --identity <photo> --consent "<statement>"');
+    if (!run) throw new Error('Usage: init <run-folder> (--source <video> | --from-breakdown <breakdown-folder>) --identity <photo> --consent "<statement>"');
     const consent = need(f, 'consent').trim();
     if (consent.length < 20) throw new Error('--consent must be a real sentence: who agreed to appear, and why you may reuse the source video.');
-    const source = need(f, 'source');
+    const given = str(f, 'source');
+    const from = str(f, 'from-breakdown');
+    if (Boolean(given) === Boolean(from)) throw new Error('init needs exactly one of --source or --from-breakdown: --source <video>, or --from-breakdown <breakdown folder> to start from a breakdown.');
     const identity = need(f, 'identity');
+    const imported = from ? await breakdownSource(path.resolve(from)) : undefined;
+    const source = imported ? imported.file : given!;
     await mkdir(run, { recursive: true });
     const release = await lockRun(run);
     try {
-        await initLocked(run, f, consent, source, identity);
+        await initLocked(run, f, consent, source, identity, imported);
     } finally {
         await release();
     }
 }
 
-async function initLocked(run: string, f: Flags, consent: string, source: string, identity: string): Promise<void> {
+async function initLocked(run: string, f: Flags, consent: string, source: string, identity: string, imported?: Imported): Promise<void> {
     if (await stat(path.join(run, 'remake.json')).catch(() => null)) throw new Error(`${run} already holds a remake. Use another folder.`);
-    const p = await ff.probe(source);
+    // An imported source already has its exact frame count: nothing is decoded to count or measure it again.
+    const p = await ff.probe(source, { countFrames: !imported });
     // Every step counts frames and turns them into seconds with one frame rate. A variable frame rate (common in
     // phone recordings) breaks that silently: refuse it and say how to fix it.
     if (p.variableRate || (await ff.unevenFrames(source, p.fps)) > 0) {
@@ -215,11 +220,17 @@ async function initLocked(run: string, f: Flags, consent: string, source: string
     const idf = `refs/identity${path.extname(identity).toLowerCase() || '.jpg'}`;
     await copyFile(source, path.join(run, src));
     await copyFile(identity, path.join(run, idf));
-    const cuts = await measureCuts(path.join(run, src), p.fps);
+    const copied = await sha256File(path.join(run, src));
+    if (imported && copied !== imported.sha256) throw new Error(`${source} changed while it was copied. Run init again.`);
+    const cuts = imported ? { frames: imported.frames, cuts: imported.cuts } : await measureCuts(path.join(run, src), p.fps);
     const m: Manifest = {
         schema: SCHEMA,
         createdAt: new Date().toISOString(),
-        source: { file: src, sha256: await sha256File(path.join(run, src)), width: p.width, height: p.height, fps: p.fps, duration: p.duration, hasAudio: p.hasAudio, frames: cuts.frames, cuts: cuts.cuts, cutsBy: 'measured', evenTiming: true },
+        source: {
+            file: src, sha256: copied, width: p.width, height: p.height, fps: imported?.fps ?? p.fps, duration: p.duration, hasAudio: p.hasAudio, frames: cuts.frames, cuts: cuts.cuts,
+            cutsBy: imported ? 'imported' : 'measured', evenTiming: true,
+            ...(imported ? { importedFrom: { breakdown: imported.dir, analysisId: imported.analysisId, sha256: imported.sha256 } } : {}),
+        },
         consent: { statement: consent, at: new Date().toISOString() },
         references: [{ id: 'identity', role: 'identity', file: idf, sha256: await sha256File(path.join(run, idf)) }],
         ...(str(f, 'character') ? { character: str(f, 'character') } : {}),
@@ -227,6 +238,44 @@ async function initLocked(run: string, f: Flags, consent: string, source: string
     };
     await save(run, m);
     emit({ run, source: `${p.width}x${p.height}, ${p.fps.toFixed(2)} fps, ${p.duration.toFixed(2)} s${p.hasAudio ? '' : ', no audio'}`, scenes: describeScenes(m), next: 'check the scenes (scenes <run>), then swap <run> --shot <id> --scene <n> ...' });
+}
+
+interface Imported {
+    dir: string;
+    file: string;
+    sha256: string;
+    fps: number;
+    frames: number;
+    cuts: number[];
+    analysisId: string;
+}
+
+/**
+ * The source of a breakdown: its working file (the original, or the constant-rate copy it made) and the frame cuts
+ * measured on it. Refuses when the breakdown predates frame cuts or the file is not the one it measured.
+ */
+async function breakdownSource(dir: string): Promise<Imported> {
+    let b: any;
+    try {
+        b = JSON.parse(await readFile(path.join(dir, 'breakdown.json'), 'utf8'));
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw new Error(`No breakdown.json in ${dir}. Run the breakdown's analyze on it first, or run init with --source <video>.`);
+        throw new Error(`${path.join(dir, 'breakdown.json')} is not valid JSON: ${(e as Error).message}`);
+    }
+    const tb = b?.timebase;
+    const cuts = b?.cuts?.frames?.final;
+    if (!tb || typeof tb.file !== 'string' || typeof tb.sha256 !== 'string' || !Array.isArray(cuts)) {
+        throw new Error(`This breakdown predates frame cuts. Run analyze ${dir} again, or run init with --source <video>.`);
+    }
+    const [num, den] = String(tb.rate).split('/').map(Number);
+    const frames = Number(tb.frames);
+    if (!(num > 0) || !((den ?? 1) > 0) || !Number.isInteger(frames) || frames < 2) throw new Error(`The time base in ${dir}/breakdown.json is not valid. Run analyze ${dir} again.`);
+    if (cuts.some((c: unknown) => !Number.isInteger(c) || (c as number) <= 0 || (c as number) >= frames)) throw new Error(`The frame cuts in ${dir}/breakdown.json are not valid. Run analyze ${dir} again.`);
+    const file = path.resolve(dir, tb.file);
+    if (path.relative(dir, file).startsWith('..')) throw new Error(`The breakdown's working file must be inside ${dir}.`);
+    const sha = await sha256File(file).catch(() => null);
+    if (sha !== tb.sha256) throw new Error(`${file} ${sha === null ? 'is missing' : 'changed since the breakdown measured it'}. Run init with --source <video> instead (or analyze the breakdown again).`);
+    return { dir, file, sha256: tb.sha256, fps: num / (den ?? 1), frames, cuts: [...new Set<number>(cuts)].sort((x, y) => x - y), analysisId: String(b.analysis_id ?? '') };
 }
 
 /** Cuts of a video, measured from the picture: the first frame of every new shot. */

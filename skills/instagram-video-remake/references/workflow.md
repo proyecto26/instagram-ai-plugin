@@ -39,7 +39,10 @@ run: check that it belongs to the right shot.
 
 ## 2. One identity, stated consent
 
-`init <run> --source <video> --identity <photo> --consent "<statement>"`.
+`init <run> --source <video> --identity <photo> --consent "<statement>"`, or, when the video was
+already broken down, `init <run> --from-breakdown <breakdown folder> --identity … --consent …`: the
+source is the breakdown's working file (its constant-rate copy for a variable-rate video) and the
+scenes are its frame cuts, so nothing is measured twice.
 
 - One photo: front or three-quarter view, face unobstructed, the wardrobe wanted in the remake
   visible, even light. The wardrobe in the photo is what the model dresses the person in.
