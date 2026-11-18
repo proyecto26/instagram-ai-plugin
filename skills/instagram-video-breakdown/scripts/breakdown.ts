@@ -106,10 +106,14 @@ export interface TopReview {
     notes?: string[];
 }
 
-/** Stable id of a segmentation: same duration and cuts give the same id. */
-export function analysisId(duration: number, cuts: number[]): string {
+/** Version of the cut detectors: a new one gives new ids, so answers made on older evidence are refused. */
+export const DETECTOR_VERSION = 'scene+diff8@1';
+
+/** Stable id of a segmentation: the working file, its rate, the frame cuts and the detectors that made them. */
+export function analysisId(i: { sha256: string; rate: string; cuts: number[]; detector: string }): string {
+    const cuts = i.cuts;
     let h = 2166136261;
-    for (const ch of `${duration.toFixed(3)}|${cuts.map((c) => c.toFixed(3)).join(',')}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    for (const ch of `${i.sha256}|${i.rate}|${cuts.join(',')}|${i.detector}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
     return `a${h.toString(16).padStart(8, '0')}-${cuts.length + 1}`;
 }
 

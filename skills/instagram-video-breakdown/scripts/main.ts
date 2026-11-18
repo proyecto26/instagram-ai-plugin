@@ -4,7 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 
 import { analyseAudio } from './audio.ts';
-import { analysisId, answersTemplate, applyReview, buildScript, buildTasks, pacing, recreateMarkdown, summaryText, type Breakdown, type Shot } from './breakdown.ts';
+import { DETECTOR_VERSION, analysisId, answersTemplate, applyReview, buildScript, buildTasks, pacing, recreateMarkdown, summaryText, type Breakdown, type Shot } from './breakdown.ts';
 import { DEFAULT_MAX_BYTES, SelectionError, fetchFromFile, fetchFromInstagram, type Meta } from './fetch.ts';
 import { ToolError, installHint, majorOf, toolVersion } from './ff.ts';
 import { applyOverrides, detectCuts, diffCuts, exportShotImages, grayFrames, mergeCuts, motionForShot, pairStats, probe, recordOverrides, sheet, spans, storyboard, textCandidates, type CutOverrides } from './shots.ts';
@@ -204,7 +204,7 @@ async function analyze(a: Args) {
     const { script, speech } = buildScript(shots, transcript);
     const b: Breakdown = {
         schema: 'ig.breakdown.v1',
-        analysis_id: analysisId(facts.duration, cuts),
+        analysis_id: analysisId({ sha256: '', rate: String(facts.fps), cuts, detector: DETECTOR_VERSION }),
         generated_at: new Date().toISOString(),
         source: meta,
         video: facts,
