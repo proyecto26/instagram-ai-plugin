@@ -4,6 +4,9 @@
  * SHARED MODULE: this file is byte-identical in instagram-ai-plugin and tiktok-ai-plugin (after CRLF→LF).
  * Change both copies together and update SHARED.sha256 next to it; the tests compare the hashes.
  */
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+
 import { ffmpeg, run } from './ff.ts';
 
 export const SHARED_MODULE = 'timebase@1';
@@ -60,7 +63,7 @@ export function countUneven(pts: number[], fps: number): number {
 }
 
 /** Rate, exact frame count (packets, no decode), first-frame time and whether the frames are unevenly spaced. */
-export async function probeRate(file: string): Promise<{ rate: string; fps: number; frames: number; start_time: number; variable: boolean }> {
+export async function probeRate(file: string): Promise<{ rate: string; fps: number; avg_fps: number; frames: number; start_time: number; variable: boolean }> {
     const r = await run('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-count_packets', '-show_entries', 'stream=r_frame_rate,avg_frame_rate,nb_read_packets,start_time:packet=pts_time', '-of', 'json', file]);
     if (r.code !== 0) throw new Error(`ffprobe could not read ${file}: ${r.stderr.trim().slice(-300)}`);
     const j = JSON.parse(r.stdout.toString('utf8'));
@@ -78,7 +81,18 @@ export async function probeRate(file: string): Promise<{ rate: string; fps: numb
     const pts = (j.packets ?? []).map((p: any) => Number(p.pts_time)).filter((n: number) => Number.isFinite(n));
     const start = pts.length ? Math.min(...pts) : Number(v.start_time) || 0;
     const variable = Math.abs(avg - fps) / fps > 0.005 || countUneven(pts, fps) > 0;
-    return { rate: `${nominal.num}/${nominal.den}`, fps, frames: Number(v.nb_read_packets) || pts.length, start_time: start, variable };
+    return { rate: `${nominal.num}/${nominal.den}`, fps, avg_fps: avg, frames: Number(v.nb_read_packets) || pts.length, start_time: start, variable };
+}
+
+/** sha256 of a file, streamed. */
+export function sha256File(file: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const h = createHash('sha256');
+        createReadStream(file)
+            .on('data', (c) => h.update(c))
+            .on('error', reject)
+            .on('end', () => resolve(h.digest('hex')));
+    });
 }
 
 /** A constant-rate working copy of a variable-rate source (the command the remake prints for the same case). */

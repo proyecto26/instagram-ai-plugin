@@ -417,8 +417,8 @@ describe('transcript', () => {
 function fakeBreakdown(overrides: Partial<Breakdown> = {}): Breakdown {
     const img = (id: number) => ({ first: `shots/shot_00${id}_first.jpg`, last: `shots/shot_00${id}_last.jpg`, mid: `shots/shot_00${id}_mid.jpg`, sheet: `shots/shot_00${id}.jpg`, strip: `shots/shot_00${id}_strip.jpg`, first_t: 0, mid_t: 0, last_t: 0, strip_fps: 2, strip_times: [], timestamps_burned: true });
     const shots: Shot[] = [
-        { id: 1, start: 0, end: 2, duration: 2, motion: { static_ratio: 1, first_last_mad: 0, max_block_mad: 0, low_motion: true }, text_change_candidates: [{ t: 1, band: 'bottom' }], images: img(1), review: null },
-        { id: 2, start: 2, end: 6, duration: 4, motion: { static_ratio: 0.2, first_last_mad: 30, max_block_mad: 80, low_motion: false }, text_change_candidates: [], images: img(2), review: null },
+        { id: 1, start: 0, end: 2, duration: 2, first_frame: 0, end_frame: 60, motion: { static_ratio: 1, first_last_mad: 0, max_block_mad: 0, low_motion: true }, text_change_candidates: [{ t: 1, band: 'bottom' }], images: img(1), review: null },
+        { id: 2, start: 2, end: 6, duration: 4, first_frame: 60, end_frame: 180, motion: { static_ratio: 0.2, first_last_mad: 30, max_block_mad: 80, low_motion: false }, text_change_candidates: [], images: img(2), review: null },
     ];
     return {
         schema: 'ig.breakdown.v1', analysis_id: analysisId({ sha256: 's', rate: '30/1', cuts: [60], detector: 'd' }), generated_at: '', source: { origin: 'local_file', ref: 'x.mp4', caption: '', audio_attribution: null } as any,

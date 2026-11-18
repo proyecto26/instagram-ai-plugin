@@ -5,6 +5,7 @@
  * this file refuses any conclusion that has no observation behind it (speech without a
  * transcript, music or voice that nobody listened to).
  */
+import type { Timebase } from './timebase.ts';
 import type { AudioFacts } from './audio.ts';
 import type { Meta } from './fetch.ts';
 import type { Motion, ShotImages, TextCandidate, VideoFacts } from './shots.ts';
@@ -25,6 +26,9 @@ export interface Shot {
     start: number;
     end: number;
     duration: number;
+    /** Frames [first_frame, end_frame) on `timebase.file`; start/end/duration are derived from them. */
+    first_frame: number;
+    end_frame: number;
     motion: Motion;
     text_change_candidates: TextCandidate[];
     images: ShotImages;
@@ -69,7 +73,10 @@ export interface Breakdown {
     generated_at: string;
     source: Meta;
     video: VideoFacts;
-    cuts: { threshold: number; detected: number[]; from_frame_diff: number[]; added: number[]; removed: number[]; final: number[] };
+    /** The file every measurement was made on, its exact rate and frame count. */
+    timebase: Timebase;
+    /** Seconds (derived, 3 decimals) and, under `frames`, the frame indices they come from (the truth). */
+    cuts: { threshold: number; detected: number[]; from_frame_diff: number[]; added: number[]; removed: number[]; final: number[]; frames: { detected: number[]; added: number[]; removed: number[]; final: number[] } };
     pacing: { shots: number; median_shot_sec: number; mean_shot_sec: number; cuts_per_10s: number };
     shots: Shot[];
     audio: AudioFacts;

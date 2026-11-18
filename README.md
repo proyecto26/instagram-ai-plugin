@@ -311,6 +311,7 @@ This repository is available under the [MIT License](./LICENSE).
 
 ## 👍 Credits
 
+- [HyperFrames](https://github.com/heygen-com/hyperframes) `reverse-any-video`: the frame-indexed measurement method the video breakdown follows (our own implementation)
 - [marketingskills](https://github.com/coreyhaines31/marketingskills) (MIT, Corey Haines): the ads and social skills the marketing skills adapt
 - instagram-agent-skill (MIT, Jake Schincariol): caption, hook and beats tooling, ported to TypeScript
 - [notebooklm-ai-plugin](https://github.com/proyecto26/notebooklm-ai-plugin): Chrome DevTools login helpers
