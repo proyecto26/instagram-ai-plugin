@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+- instagram-video-breakdown: cuts are measured and stored as frames (`breakdown.json` `timebase` and
+  `cuts.frames`; seconds are derived). A variable-rate source is analysed on a constant-rate copy
+  (`source/work_cfr.mp4`). `--add-cut` moves to the strongest change within 2 frames and reports it
+  (`snapped`); new `--add-cut-frame`; corrections are kept per working file and moved from seconds
+  to frames on first use. `analysis_id` covers the file hash, the rate and the frame cuts.
+- instagram-video-remake: `init --from-breakdown <folder>` starts a run from a breakdown: its working file and
+  frame cuts are adopted (nothing measured again); refused when the breakdown predates frame cuts or its file
+  changed.
 - New skill `instagram-video-remake`: replace one person in a video you may remake, keeping the
   performance, the scene and everyone else, with MiniMax H3 in a local ComfyUI. Commands: `doctor`,
   `init` (requires a consent statement), `swap` (whole frame, or a crop around a small subject,

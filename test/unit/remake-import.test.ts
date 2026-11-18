@@ -85,6 +85,31 @@ describe.skipIf(!HAS_FFMPEG)('init --from-breakdown', () => {
         }
         expect(remake(run).source.cutsBy).toBe('imported');
     }, 60_000);
+    test('breakdown → remake: the remake scenes are the breakdown shots, frame for frame', () => {
+        const clip = path.join(tmp, 'rgb.mp4');
+        ff(['-f', 'lavfi', '-i', 'color=c=red:s=160x284:d=2:r=30', '-f', 'lavfi', '-i', 'color=c=blue:s=160x284:d=2:r=30', '-f', 'lavfi', '-i', 'color=c=green:s=160x284:d=2:r=30',
+            '-filter_complex', '[0][1][2]concat=n=3:v=1:a=0[v]', '-map', '[v]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clip]);
+        const BD = path.resolve(import.meta.dir, '../../skills/instagram-video-breakdown/scripts/main.ts');
+        const RM = path.resolve(import.meta.dir, '../../skills/instagram-video-remake/scripts/main.ts');
+        const sh = (script: string, ...args: string[]) => {
+            const r = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+            expect(r.status).toBe(0);
+            const out = r.stdout.trim();
+            try {
+                return JSON.parse(out); // the breakdown prints one indented object
+            } catch {
+                return JSON.parse(out.split('\n').pop()!.trim()); // the remake prints one line per object
+            }
+        };
+        const bd = path.join(tmp, 'e2e-bd');
+        sh(BD, 'fetch', '--file', clip, '-o', bd);
+        sh(BD, 'analyze', bd);
+        const run = runDir();
+        sh(RM, 'init', run, '--from-breakdown', bd, '--identity', photo, '--consent', CONSENT, '--json');
+        const scenes = sh(RM, 'scenes', run, '--json');
+        expect(scenes.scenes).toEqual(['scene 1: frames 0-59 (0.000-2.000 s)', 'scene 2: frames 60-119 (2.000-4.000 s)', 'scene 3: frames 120-179 (4.000-6.000 s)']);
+        expect(scenes.cutsBy).toBe('imported');
+    }, 120_000);
     test('--source and --from-breakdown are exclusive', async () => {
         await expect(main(['init', runDir(), '--source', gray, '--from-breakdown', breakdown(), '--identity', photo, '--consent', CONSENT])).rejects.toThrow(/--source or --from-breakdown/);
         await expect(main(['init', runDir(), '--identity', photo, '--consent', CONSENT])).rejects.toThrow(/--source or --from-breakdown/);
