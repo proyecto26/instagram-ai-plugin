@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+- instagram-video-breakdown: `frames` reads the breakdown's working file (the constant-rate copy) and
+  takes `--from`/`--to` on the video clock.
 - instagram-video-breakdown: cuts are measured and stored as frames (`breakdown.json` `timebase` and
   `cuts.frames`; seconds are derived). A variable-rate source is analysed on a constant-rate copy
   (`source/work_cfr.mp4`). `--add-cut` moves to the strongest change within 2 frames and reports it
