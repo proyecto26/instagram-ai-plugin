@@ -269,8 +269,8 @@ async function analyze(a: Args) {
             ...s,
             motion: motionForShot(frames, pairs, s),
             text_change_candidates: candidates.filter((c) => c.t > s.start && c.t <= s.end),
-            // Images seek on the file's clock, where the first video frame is at clock_offset.
-            images: await exportShotImages(video, dir, { ...s, start: s.start + tb.clock_offset, end: s.end + tb.clock_offset }, facts.fps),
+            // Shot times stay on the video clock; the images seek on the file's clock (clock_offset added inside).
+            images: await exportShotImages(video, dir, s, facts.fps, tb.clock_offset),
             review: null,
         });
     }

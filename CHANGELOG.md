@@ -3,6 +3,8 @@
 
 ## Unreleased
 
+- breakdown: shot image times (`first_t`, `mid_t`, `last_t`, `strip_times`, burned labels) stay on the video
+  clock when the video track starts late; only the seek uses the file's clock.
 - instagram-video-breakdown: `frames` reads the breakdown's working file (the constant-rate copy) and
   takes `--from`/`--to` on the video clock.
 - instagram-video-breakdown: cuts are measured and stored as frames (`breakdown.json` `timebase` and
