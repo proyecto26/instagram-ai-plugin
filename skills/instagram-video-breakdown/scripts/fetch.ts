@@ -6,6 +6,7 @@
  */
 import { copyFile, mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { run } from './ff.ts';
 
 /**
  * Reading a post from a link needs the signed-in session, which lives in this plugin's `instagram` skill.
@@ -47,6 +48,10 @@ export interface Variant {
     bandwidth: number;
     type: number | null;
     expiresAt: string | null;
+    /** Where the address came from. A DASH manifest carries picture and sound as separate files. */
+    source: 'video_versions' | 'video_url' | 'dash';
+    /** Set only for `dash`: the separate audio file to mux with the video file. */
+    audioUrl: string | null;
 }
 
 /** Largest picture first, then highest bandwidth. */
@@ -67,7 +72,84 @@ export function pickVariant(versions: any[] | undefined): Variant | null {
         bandwidth: Number(best.bandwidth ?? 0),
         type: best.type ?? null,
         expiresAt: us > 0 ? new Date(us / 1000).toISOString() : null,
+        source: 'video_versions',
+        audioUrl: null,
     };
+}
+
+function decodeXml(s: string): string {
+    return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+}
+
+function xmlAttr(attrs: string, name: string): string | undefined {
+    return new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1];
+}
+
+/**
+ * Best video and best audio file of a DASH manifest (`video_dash_manifest`). An item without `video_versions`
+ * (some age-restricted or sensitive-flagged reels among them) can still carry one. Only Instagram CDN addresses count.
+ */
+export function parseDash(xml: unknown): { video: Variant | null; audio: { url: string; bandwidth: number } | null } {
+    const out: { video: Variant | null; audio: { url: string; bandwidth: number } | null } = { video: null, audio: null };
+    if (typeof xml !== 'string' || !xml.includes('<Representation')) return out;
+    for (const set of xml.matchAll(/<AdaptationSet\b([^>]*)>([\s\S]*?)<\/AdaptationSet>/g)) {
+        for (const rep of set[2].matchAll(/<Representation\b([^>]*)>([\s\S]*?)<\/Representation>/g)) {
+            const kind = /(?:contentType|mimeType)="(video|audio)/.exec(`${rep[1]} ${set[1]}`)?.[1];
+            const base = /<BaseURL[^>]*>([^<]+)<\/BaseURL>/.exec(rep[2])?.[1];
+            const url = base ? decodeXml(base.trim()) : '';
+            if (!kind || !isAllowedCdn(url)) continue;
+            const bandwidth = Number(xmlAttr(rep[1], 'bandwidth') ?? 0);
+            if (kind === 'audio') {
+                if (!out.audio || bandwidth > out.audio.bandwidth) out.audio = { url, bandwidth };
+                continue;
+            }
+            const width = Number(xmlAttr(rep[1], 'width') ?? 0);
+            const height = Number(xmlAttr(rep[1], 'height') ?? 0);
+            const cur = out.video;
+            if (!cur || width * height > cur.width * cur.height || (width * height === cur.width * cur.height && bandwidth > cur.bandwidth)) {
+                out.video = { url, width, height, bandwidth, type: null, expiresAt: null, source: 'dash', audioUrl: null };
+            }
+        }
+    }
+    return out;
+}
+
+/** The file to download for one media item: `video_versions`, else a plain `video_url`, else the DASH manifest. */
+export function pickPlayable(media: any): Variant | null {
+    const direct = pickVariant(media?.video_versions);
+    if (direct) return direct;
+    if (typeof media?.video_url === 'string' && media.video_url) {
+        return { url: media.video_url, width: Number(media.original_width ?? 0), height: Number(media.original_height ?? 0), bandwidth: 0, type: null, expiresAt: null, source: 'video_url', audioUrl: null };
+    }
+    const dash = parseDash(media?.video_dash_manifest);
+    if (!dash.video) return null;
+    return { ...dash.video, audioUrl: dash.audio?.url ?? null };
+}
+
+/** Names of the sensitivity / age-gate fields present on an item. Informational only: nothing is filtered by them. */
+export function sensitivityFlags(media: any): string[] {
+    const names = ['is_sensitive', 'media_overlay_info', 'sensitivity_friction_info', 'sharing_friction_info'];
+    return names.filter((n) => media?.[n] !== undefined && media[n] !== null && media[n] !== false);
+}
+
+export function muxArgs(video: string, audio: string, out: string): string[] {
+    return ['-y', '-loglevel', 'error', '-i', video, '-i', audio, '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-movflags', '+faststart', out];
+}
+
+const RETRY_WITH_SESSION =
+    'Age-restricted and sensitive reels are fetched like any other, but only through your own signed-in, age-verified Instagram session. Run `login` in the instagram skill (or import-cookies) with that session, then run fetch again.';
+
+/** Turns the lookup failures an age-gated reel can produce into a message that says how to retry. Other errors pass through. */
+export function explainLookupError(e: unknown, ref: string): Error {
+    const kind = (e as any)?.kind;
+    const text = e instanceof Error ? e.message : String(e);
+    if (kind === 'not_logged_in') {
+        return new Error(`Instagram needs a signed-in session to show ${ref}; this is typical of age-restricted or sensitive reels. ${RETRY_WITH_SESSION} (${text})`);
+    }
+    if ((kind === 'not_found' || kind === 'unexpected_response') && /no items/.test(text)) {
+        return new Error(`Instagram returned no media for ${ref}. For an age-restricted or sensitive reel that usually means the session is not signed in or not age-verified for it, or the reel was removed. ${RETRY_WITH_SESSION} (${text})`);
+    }
+    return e as Error;
 }
 
 export function parseMentions(caption: string): string[] {
@@ -122,7 +204,7 @@ export class SelectionError extends Error {
 export function listChildren(raw: any): Child[] {
     return (raw?.carousel_media ?? []).map((c: any, i: number) => ({
         index: i + 1,
-        kind: c?.media_type === 2 || c?.video_versions?.length ? 'video' : 'photo',
+        kind: c?.media_type === 2 || c?.video_versions?.length || c?.video_dash_manifest || c?.video_url ? 'video' : 'photo',
         durationSec: typeof c?.video_duration === 'number' ? Math.round(c.video_duration * 100) / 100 : null,
     }));
 }
@@ -227,13 +309,24 @@ export interface Meta {
     collection: { pk: string; count: number; item_index: number } | null;
     video: { file: string; bytes: number; width: number | null; height: number | null; cdn_host: string | null; url_expires_at: string | null };
     cover: string | null;
+    /** Sensitivity / age-gate fields Instagram attached to the item (names only). The item is analysed regardless. */
+    sensitivity_flags?: string[];
 }
 
 /** Builds meta.json from a raw media item. Pure, so payload fixtures can test it. */
 export function buildMeta(raw: any, post: any, ref: string, item?: number): { meta: Omit<Meta, 'video' | 'cover' | 'fetched_at'>; variant: Variant; coverUrl: string | null } {
     const { media, collection } = selectItem(raw, item);
-    const variant = pickVariant(media?.video_versions);
-    if (!variant) throw new Error('This post has no video to analyse (it is a photo, or Instagram returned no video variants).');
+    const variant = pickPlayable(media);
+    if (!variant) {
+        const flags = sensitivityFlags(media);
+        if (media?.media_type === 2 || media?.is_video || flags.length || media?.video_duration) {
+            throw new Error(
+                `Instagram returned no playable video for this item (no video_versions, video_url or usable DASH manifest${flags.length ? `; it carries ${flags.join(', ')}` : ''}). ` +
+                    'For an age-restricted or sensitive reel the answer can omit the video when the session is not age-verified. Run fetch again with your own signed-in session (instagram skill, `login`); if it still has no video, report this exact message.',
+            );
+        }
+        throw new Error('This post has no video to analyse (it is a photo, or Instagram returned no video variants).');
+    }
     const caption = String(post?.caption ?? raw?.caption?.text ?? '');
     const att = audioAttribution(raw);
     const covers = (media?.image_versions2?.candidates ?? []).filter((c: any) => typeof c?.url === 'string');
@@ -259,6 +352,7 @@ export function buildMeta(raw: any, post: any, ref: string, item?: number): { me
             audio_attribution: att.attribution,
             attribution_source: att.source,
             collection,
+            sensitivity_flags: sensitivityFlags(media),
         },
     };
 }
@@ -266,7 +360,12 @@ export function buildMeta(raw: any, post: any, ref: string, item?: number): { me
 export async function fetchFromInstagram(ref: string, outDir: string, options: { item?: number; maxBytes?: number; log?: (m: string) => void }): Promise<Meta> {
     const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
     const { IgClient, getMedia } = await loadInstagramSkill();
-    const client = await IgClient.create({ log: options.log });
+    let client: any;
+    try {
+        client = await IgClient.create({ log: options.log });
+    } catch (e) {
+        throw explainLookupError(e, ref);
+    }
     let raw: any;
     let post: any;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -275,6 +374,8 @@ export async function fetchFromInstagram(ref: string, outDir: string, options: {
             timer = setTimeout(() => reject(new Error(`Instagram did not answer the media lookup within ${LOOKUP_MS / 1000} s. This usually means the session is being slowed down; stop and try again later.`)), LOOKUP_MS);
         });
         ({ raw, post } = await Promise.race([getMedia(client, ref), timeout]));
+    } catch (e) {
+        throw explainLookupError(e, ref);
     } finally {
         clearTimeout(timer);
         await client.flush();
@@ -283,7 +384,24 @@ export async function fetchFromInstagram(ref: string, outDir: string, options: {
     const src = path.join(outDir, 'source');
     await mkdir(src, { recursive: true });
     options.log?.('[breakdown] downloading the video (Instagram serves it at about playback speed, so allow roughly its duration)');
-    const bytes = await downloadCdn(built.variant.url, path.join(src, 'video.mp4'), maxBytes, fetch, options.log);
+    let bytes: number;
+    if (built.variant.audioUrl) {
+        // A DASH item keeps picture and sound in separate files: fetch both without cookies, then join them without re-encoding.
+        const vPart = path.join(src, 'video.part.mp4');
+        const aPart = path.join(src, 'audio.part.mp4');
+        try {
+            await downloadCdn(built.variant.url, vPart, maxBytes, fetch, options.log);
+            await downloadCdn(built.variant.audioUrl, aPart, maxBytes, fetch, options.log);
+            const r = await run('ffmpeg', muxArgs(vPart, aPart, path.join(src, 'video.mp4')));
+            if (r.code !== 0) throw new Error(`ffmpeg could not join the video and audio files: ${r.stderr.slice(-300)}`);
+        } finally {
+            await rm(vPart, { force: true });
+            await rm(aPart, { force: true });
+        }
+        bytes = (await stat(path.join(src, 'video.mp4'))).size;
+    } else {
+        bytes = await downloadCdn(built.variant.url, path.join(src, 'video.mp4'), maxBytes, fetch, options.log);
+    }
     let cover: string | null = null;
     if (built.coverUrl && isAllowedCdn(built.coverUrl)) {
         try {

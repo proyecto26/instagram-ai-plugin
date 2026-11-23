@@ -1,0 +1,5 @@
+{
+  "login_required": { "message": "login_required", "require_login": true, "status": "fail" },
+  "empty_items": { "items": [], "num_results": 0, "status": "ok" },
+  "unavailable": { "message": "Sorry, this content isn't available right now.", "status": "fail" }
+}

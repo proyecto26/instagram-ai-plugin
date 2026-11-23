@@ -30,6 +30,10 @@ Needs `ffmpeg` and `ffprobe` on PATH. Instagram links need a saved session (run 
 - Read-only towards Instagram: one media lookup and the CDN download. On `rate_limited`,
   `checkpoint`, HTTP 403/429 or a private/unavailable post, stop and report the message. Do not
   retry or work around it.
+- Age-restricted and sensitive-flagged reels are fetched like any other, through the user's own
+  signed-in, age-verified session. If the answer is a login-required or "no media" message, it
+  says so: ask the user to refresh the session (`login`) and run fetch again. `source/meta.json`
+  lists any sensitivity fields Instagram attached in `sensitivity_flags`; they do not change the run.
 - One video per run.
 
 ## Workflow

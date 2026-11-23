@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "pk": "1000000000000000002",
+      "code": "SYNTHETIC2",
+      "media_type": 2,
+      "product_type": "clips",
+      "user": { "username": "example_user" },
+      "caption": { "text": "synthetic" },
+      "video_duration": 8,
+      "has_audio": true,
+      "sensitivity_friction_info": { "should_have_sharing_friction": true },
+      "video_dash_manifest": "<?xml version=\"1.0\"?><MPD><Period><AdaptationSet contentType=\"video\"><Representation id=\"v1\" mimeType=\"video/mp4\" bandwidth=\"500000\" width=\"480\" height=\"854\"><BaseURL>https://scontent.cdninstagram.com/v/REDACTED-v-low.mp4?sig=REDACTED&amp;oe=REDACTED</BaseURL></Representation><Representation id=\"v2\" mimeType=\"video/mp4\" bandwidth=\"2000000\" width=\"720\" height=\"1280\"><BaseURL>https://scontent.cdninstagram.com/v/REDACTED-v-high.mp4?sig=REDACTED&amp;oe=REDACTED</BaseURL></Representation></AdaptationSet><AdaptationSet contentType=\"audio\"><Representation id=\"a1\" mimeType=\"audio/mp4\" bandwidth=\"64000\"><BaseURL>https://scontent.cdninstagram.com/v/REDACTED-a-low.mp4?sig=REDACTED&amp;oe=REDACTED</BaseURL></Representation><Representation id=\"a2\" mimeType=\"audio/mp4\" bandwidth=\"128000\"><BaseURL>https://scontent.cdninstagram.com/v/REDACTED-a-high.mp4?sig=REDACTED&amp;oe=REDACTED</BaseURL></Representation></AdaptationSet></Period></MPD>",
+      "image_versions2": { "candidates": [{ "width": 640, "url": "https://scontent.cdninstagram.com/v/REDACTED-cover.jpg?sig=REDACTED" }] }
+    }
+  ],
+  "status": "ok"
+}
