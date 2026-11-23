@@ -90,6 +90,13 @@ reach, saves, sends, watch time, follows per post -> paste Insights to sharpen f
 Keep it to 3 to 5 findings, one action each, plus a re-audit date. See **`references/metrics.md`**
 for definitions and the metrics that need Insights.
 
+## Commands
+
+| Command (run from `../instagram`) | Input | Output |
+|---|---|---|
+| `audit [username] --limit 30 --tz <Area/City> --json` | optional username, post count, timezone | `instagram-audit.json`: account, totals, per-post multiples, outliers, underperformers, `sample.source` |
+| `profile [username] --json` | optional username | `instagram-profile.json`: name, bio, link, counts |
+
 ## Additional resources
 
 - **`references/profile-rubric.json`**: 12-item, 100-point profile rubric.

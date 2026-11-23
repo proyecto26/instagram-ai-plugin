@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+- docs: README and manifest descriptions list all seven skills and the current remake flow, with no consent or
+  rights step. The breakdown skill no longer says not to lift or reuse the source audio (it keeps it; the remake
+  reuses it by default, or replaces it on request). Every SKILL.md has a Commands table (inputs and outputs), and
+  client-specific tool names are gone from the skill text. `test/unit/skill-text.test.ts` guards all of it.
+
 - instagram-video-breakdown: `fetch` keeps age-restricted and sensitive-flagged reels. An item without
   `video_versions` falls back to `video_url`, then to the best video and audio of its DASH manifest (joined
   with ffmpeg, no re-encode). A login-required or empty answer now says to retry with the user's own

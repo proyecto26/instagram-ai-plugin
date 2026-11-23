@@ -12,8 +12,8 @@
 
 Instagram AI Plugin signs in with **your own browser session** and calls the same endpoints
 instagram.com's web client uses. No Graph API app, no Apify, no third-party connector. On top of
-that client sit four marketing skills that work on your **real** account data: content, audits,
-competitor research and ads.
+that client sit marketing skills that work on your **real** account data (content, audits,
+competitor research, ads) and two video skills (reel breakdown and remake).
 
 Every write is a dry run until you approve the exact post. There are no like, follow or DM
 commands, by design.
@@ -71,7 +71,16 @@ commands, by design.
 - **Script from a transcript only**: run your own local speech model (a Whisper recipe is
   included) or import an `.srt`. Without one, the script is reported as unconfirmed, not guessed.
 - **A remake plan**: shot list, text timeline, assets you must supply, and a route per shot
-  (film it, ComfyUI, code render, screen recording, ffmpeg). Reference only: nothing is re-uploaded.
+  (film it, ComfyUI, code render, screen recording, ffmpeg). The source audio is kept for the remake.
+
+### 🎭 **7. Instagram Video Remake (The Stand-in)**
+*Same reel, a different person, finished file with sound.* All seven skills are available.
+- **Flow**: `doctor`, `init --from-breakdown` (or `--source`), `identity` (a character card written
+  from one photo), `targets` (you look at a strip per stretch and answer), `plan`,
+  `run --auto-approve`, `audio`, `compare`. Generation is MiniMax H3 in your own local ComfyUI.
+- **Sound**: the source audio by default; `--audio source|none|<file>` changes it. It writes
+  `final.mp4` and `final_silent.mp4`; `--canvas fit|cover` exports 1080x1920.
+- It never publishes. Label the result as AI-generated when you post it (`--ai-label`).
 
 ---
 
@@ -151,7 +160,7 @@ npx skills add proyecto26/instagram-ai-plugin --list
 | **GitHub Copilot CLI** | `copilot plugin marketplace add proyecto26/instagram-ai-plugin` then `copilot plugin install instagram-ai-plugin@instagram-ai-plugin-marketplace` |
 | **Cursor** | Settings → Plugins → install from Git URL `https://github.com/proyecto26/instagram-ai-plugin` |
 
-All six skills are discovered from `skills/`, so adding a skill is a one-directory change.
+All seven skills are discovered from `skills/`, so adding a skill is a one-directory change.
 
 #### Option 4: Clone and Copy
 

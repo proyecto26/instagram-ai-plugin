@@ -5,8 +5,9 @@ Routes are recommendations: never start a long render, download a model or insta
 without the user agreeing first. Every route is local: the user's own footage, ffmpeg, a local
 ComfyUI install, or another tool on their machine. Nothing here sends media to an outside service.
 
-The source frames are for composition, timing and style reference. Make new pictures; do not put
-the source's frames or audio into the new video.
+The source frames are for composition, timing and style reference: make new pictures. The source's
+audio is kept by the breakdown; the remake skill reuses it by default, or replaces it with another
+file or none when the user says so.
 
 ## What `doctor` tells you
 

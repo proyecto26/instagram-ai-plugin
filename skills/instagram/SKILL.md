@@ -144,6 +144,19 @@ directory. Use it to find what the CLI posted, or to finish a failed cleanup by 
 `probe [--refresh-config] [--graphql]` checks the main endpoints with a handful of GETs and
 stops at the first 429. Run it only when diagnosing, not routinely.
 
+## Commands
+
+| Command | Input | Output |
+|---|---|---|
+| `login [--force]`, `import-cookies <file>` | a Chrome sign-in, or exported cookies | saved session cookies (never printed) |
+| `whoami`, `status`, `logout` | none | the signed-in account; the saved session (redacted) and pending publishes; deletes the session |
+| `probe` | none | which endpoints still answer |
+| `profile`, `posts`, `media`, `comments`, `hashtag`, `search` | a username, link, shortcode, id, tag or query | JSON with the data and `via` (the endpoint that answered) |
+| `audit [username]`, `swipe user1,user2` | a username, or up to 12 usernames | the metric set for `instagram-audit`; outlier posts for `instagram-research` |
+| `post photo\|carousel\|reel\|story <files>` | media, caption, options | a dry run; with `--confirm --account <name>`, the published post and a line in `actions.jsonl` |
+| `edit-caption`, `comment`, `reply` | a post ref and the new text | a dry run; with `--confirm --account <name>`, the change |
+| `pending [check\|resolve\|unlock]` | a publish id | unresolved publishes, matching posts, or the recorded resolution |
+
 ## Additional resources
 
 - **`references/endpoints.md`**: every endpoint, request contract and evidence status, how to

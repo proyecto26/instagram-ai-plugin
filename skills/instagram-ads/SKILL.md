@@ -85,6 +85,17 @@ ACTIONS      exact changes for the user to make in Ads Manager, in order
 
 End every recommendation with those four blocks.
 
+## Commands
+
+| Command (run from `../instagram`) | Input | Output |
+|---|---|---|
+| `audit [username] --json` | optional username | organic metrics and outliers, to choose what to promote |
+| `posts [username] --limit 30 --json`, `media <ref> --json` | a username or post link | the posts, and one post's details |
+| `swipe user1,user2 --json` | up to 12 competitor usernames | their outlier posts |
+
+No command creates or changes an ad: the output of this skill is advice and exact settings to enter
+in Ads Manager.
+
 ## Additional resources
 
 - **`references/meta-andromeda-playbook.md`**: creative volume, creative as targeting, creator
