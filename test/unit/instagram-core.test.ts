@@ -17,6 +17,12 @@ import { beginPending, clearPending, listPending } from '../../skills/instagram/
 import { parseIcaclsPrincipals } from '../../skills/instagram/scripts/secure.ts';
 import type { Post, Profile } from '../../skills/instagram/scripts/types.ts';
 
+// A test that replaces the global fetch never leaks it into the next file (the remake tests talk to a loopback server).
+const FILE_FETCH = globalThis.fetch;
+afterEach(() => {
+    globalThis.fetch = FILE_FETCH;
+});
+
 const ROOT = path.resolve(import.meta.dir, '../..');
 const MAIN = path.join(ROOT, 'skills/instagram/scripts/main.ts');
 const TRAP = path.join(import.meta.dir, 'fetch-trap.ts');
