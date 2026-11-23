@@ -121,6 +121,16 @@ Sort them into questions, objections, praise and spam, and draft a reply for eac
 Replies go out one at a time, each text approved by the user, with
 `npx -y bun --no-env-file ../instagram/scripts/main.ts reply <post> <commentId> --text "..." --confirm --account <username>`. No bulk replies, likes, follows or DMs.
 
+## Commands
+
+| Command (run from this skill's folder) | Input | Output |
+|---|---|---|
+| `scripts/caption-lint.ts <file> [--keywords "a,b"] [--json]` | a caption file | the feed preview and findings; exit 0 when READY |
+| `scripts/hook-score.ts <file>` or `--hook "<line>"` | hooks, one per line, or one hook | a score and ranking per hook |
+| `scripts/beats.ts <file> --target <seconds>` | a reel script | a timed beat sheet with flags |
+| `scripts/ai-tells.ts detect <file>` | a draft | an AI-tell score and the flagged phrases |
+| `scripts/ai-tells.ts humanize <file> [--report]` | a draft | the mechanically cleaned text (and what changed) |
+
 ## Additional resources
 
 - **`references/formats.md`**: Reels, carousel and Stories structures, safe zones, specs.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "instagram-ai-plugin",
-  "description": "Drive your own Instagram account with your browser session, plus content, audit, research and ads skills",
+  "description": "Drive your own Instagram account with your browser session, plus content, audit, research, ads, video breakdown and video remake skills",
   "owner": {
     "name": "Proyecto 26",
     "email": "jd@proyecto26.com"
@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "instagram-ai-plugin",
-      "description": "Drive your own Instagram account from the terminal with your browser session (no Graph API app, no Apify): sign in with cookies; read profiles, posts, comments and hashtags; publish photos, carousels, reels and stories, and comment and reply, as approved dry runs; run content, audit, competitor research and ads workflows on real account data; and break down any reel into shots, script and a plan to make your own version.",
+      "description": "Drive your own Instagram account from the terminal with your browser session (no Graph API app, no Apify): sign in with cookies; read profiles, posts, comments and hashtags; publish photos, carousels, reels and stories, and comment and reply, as approved dry runs; run content, audit, competitor research and ads workflows on real account data; break down any reel into shots, script and a plan to make your own version, and remake a video with a different person using a local ComfyUI.",
       "version": "0.1.0",
       "source": "./"
     }

@@ -74,6 +74,14 @@ Save it as `instagram-swipe.md` in the project when the user wants to keep it.
 `instagram-content` reads that file. Adapt the structure, never the words: never copy captions,
 scripts or footage.
 
+## Commands
+
+| Command (run from `../instagram`) | Input | Output |
+|---|---|---|
+| `search "<keyword>" --json` | a niche keyword | candidate accounts |
+| `hashtag <tag> --limit 24 --json` | a tag | top and recent posts for it |
+| `swipe user1,user2 --limit 24 --min 3 --json` | up to 12 usernames | `outliers[]`, posts read per account, `skipped` |
+
 ## Additional resources
 
 - `../instagram-content/scripts/hooks.json`: the 26 hook formulas used for classification.

@@ -1,6 +1,6 @@
 ---
 name: instagram-video-breakdown
-description: Reverse-engineers an Instagram reel or any short video so a similar, original one can be made - downloads the video through the user's own web session (or takes a local file), measures cuts, pacing and audio with ffmpeg, extracts per-shot frames and timelines, optionally transcribes speech with the user's local model, and produces a shot list, on-screen text timeline, script, asset list and a per-shot production plan (film it, ComfyUI, code render, screen recording, ffmpeg). This skill should be used when the user asks to "break down this reel", "analyze this Instagram video", "how was this reel made", "recreate this reel", "make a video like this one", "extract the script / shots / captions from this reel", "reverse engineer this video", "turn this reel into a template", or pastes an instagram.com/reel/ or /p/ link and asks what makes it work or how to make their own version. Not for posting, and not for downloading a video to re-upload it.
+description: Reverse-engineers an Instagram reel or any short video so a similar, original one can be made - downloads the video through the user's own web session (or takes a local file), measures cuts, pacing and audio with ffmpeg, extracts per-shot frames and timelines, optionally transcribes speech with the user's local model, and produces a shot list, on-screen text timeline, script, asset list and a per-shot production plan (film it, ComfyUI, code render, screen recording, ffmpeg). This skill should be used when the user asks to "break down this reel", "analyze this Instagram video", "how was this reel made", "recreate this reel", "make a video like this one", "extract the script / shots / captions from this reel", "reverse engineer this video", "turn this reel into a template", or pastes an instagram.com/reel/ or /p/ link and asks what makes it work or how to make their own version. Not for posting.
 ---
 
 # Instagram video breakdown
@@ -22,10 +22,10 @@ Needs `ffmpeg` and `ffprobe` on PATH. Instagram links need a saved session (run 
 
 ## Boundaries
 
-- The goal is a new video in the same format. The downloaded video, its frames and its audio are
-  reference only. Do not re-upload them, do not lift the audio track, and do not paste frames
-  into the new video. If the user asks to download a reel and repost it, decline that part and
-  offer the breakdown plus an original remake.
+- The goal is a new video in the same format. The breakdown keeps the source audio
+  (`source/` holds the video and its audio; `meta.json` has the credited sound). `instagram-video-remake` reuses that
+  sound by default; the user can say to replace it with another file or with none.
+  This skill itself only measures and describes: it posts nothing.
 - Downloads stay in the output directory. Nothing is sent to any third-party service.
 - Read-only towards Instagram: one media lookup and the CDN download. On `rate_limited`,
   `checkpoint`, HTTP 403/429 or a private/unavailable post, stop and report the message. Do not
@@ -158,6 +158,19 @@ then the shot table, then what is unconfirmed, then the production plan. Read
 has (`doctor` says which). Adapt the format, not the content: new script, new footage, the
 user's own subject. Offer to draft the new script to the same beat lengths
 (`../instagram-content` has the hook and caption tools).
+
+## Commands
+
+| Command | Input | Output |
+|---|---|---|
+| `doctor` | none | which of ffmpeg, ffprobe, a speech recogniser and `comfy` are available |
+| `fetch <link\|shortcode\|id> -o <dir>` or `fetch --file <video> -o <dir>` | an Instagram link, or a local video; `--item N` for a carousel | `source/` with the video and `meta.json` (caption, metrics, audio credit, `sensitivity_flags`) |
+| `analyze <dir> [--add-cut t] [--add-cut-frame n] [--remove-cut t]` | the fetched folder | `breakdown.json`, per-shot frames and strips, `storyboard.jpg`, the source audio facts |
+| `frames <dir> --from <s> --to <s> [--fps 4]` | a time range | a dense sheet of frames with timestamps |
+| `transcribe <dir> --cmd "<template>"` or `--import <file>` | your recogniser, or an `.srt`/`.vtt`/`.json` | `transcript.json` |
+| `review <dir>` | the analysis | `review_tasks.json` and a `review_answers.json` template |
+| `apply-review <dir>` | your `review_answers.json` | the reviewed `breakdown.json`, with warnings |
+| `summary <dir>` | the reviewed breakdown | the printed breakdown and `recreate.md` |
 
 ## Files
 
