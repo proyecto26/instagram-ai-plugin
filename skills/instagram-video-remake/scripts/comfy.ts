@@ -1,7 +1,7 @@
 /**
  * A small client for a local ComfyUI server (its ordinary HTTP API): upload inputs, submit a graph, wait for
  * it, download the result. Only loopback addresses are accepted unless the caller opts in: the files sent are
- * a person's likeness and unpublished video.
+ * a person's photo and unpublished video.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -30,7 +30,7 @@ export function checkComfyUrl(url: string, allowRemote: boolean): URL {
     if (!/^https?:$/.test(u.protocol)) throw new ComfyError('The ComfyUI address must be http or https.', 'config');
     const local = ['127.0.0.1', 'localhost', '[::1]', '::1'].includes(u.hostname);
     if (!local && !allowRemote) {
-        throw new ComfyError(`${u.host} is not this computer. The identity photo and the video would leave it; pass --allow-remote-comfy only if the person in them agreed to that.`, 'config');
+        throw new ComfyError(`${u.host} is not this computer. The identity photo and the video would leave it; pass --allow-remote-comfy only for a ComfyUI on your own network.`, 'config');
     }
     // Local-only: the flag reaches the owner's own machines, never an internet host or a hosted service.
     if (!local && !isPrivateHost(u.hostname)) {

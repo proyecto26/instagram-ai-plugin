@@ -1,7 +1,8 @@
 /**
  * The record of one remake (ig.remake.v1), kept as remake.json in the run folder: what the source and the
- * references are, who agreed to what, every generation attempt with its settings and result, how each shot
- * was put back, and the final timeline. A later session resumes from this file alone.
+ * references are, every generation attempt with its settings and result, how each shot was put back, and the
+ * final timeline. A later session resumes from this file alone. Manifests that carry extra fields (for
+ * example an old consent record) still load; nothing reads them.
  */
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -21,7 +22,11 @@ export interface Attempt {
     n: number;
     at: string;
     kind: 'swap' | 'continue';
-    /** Settings that produced it (seed, tier, prompt, point, mask growth...). */
+    /**
+     * Settings that produced it (seed, tier, prompt, point, mask growth...). For an attempt made from the plan,
+     * `fresh` holds the hashes of the inputs it was made from (see stretch.ts): a later run reuses the attempt
+     * only while all of them still match.
+     */
     settings: Record<string, unknown>;
     graphHash: string;
     clientId: string;
@@ -54,6 +59,14 @@ export interface Shot {
     reversed?: boolean;
     /** For a continuation: the shot it continues. */
     after?: string;
+    /**
+     * A shot made of several planned runs in frame order (a long shot split into stretches, or a stretch split at a
+     * seed time), plus source frames kept as they are. Its placed file is the parts joined with a crossfade where they
+     * overlap, so every source frame of the shot appears once. It has no attempts of its own.
+     */
+    parts?: Array<{ shot: string } | { source: [number, number] }>;
+    /** Frames [first, end) of the source this shot covers (set for shots made from the plan). */
+    frames?: [number, number];
     attempts: Attempt[];
     /** Attempt chosen for the timeline. */
     selected?: number;
@@ -80,18 +93,21 @@ export interface Manifest {
         cutsBy?: 'measured' | 'hand' | 'imported';
         /** Set when the run started from a breakdown (`init --from-breakdown`): its folder, analysis and working file. */
         importedFrom?: { breakdown: string; analysisId: string; sha256: string };
+        /** The sound Instagram credits for the source, when the breakdown's capture named one. */
+        sound?: { title: string | null; artist: string | null; kind: string | null };
+        /** What the breakdown's review said about each of its shots (frames [first, end) of the working file); context for `targets`. */
+        hints?: Array<{ first: number; end: number; type?: string; description?: string; camera?: string }>;
         /** Every frame sits on the constant-rate grid (checked once; frame numbers and times agree). */
         evenTiming?: boolean;
     };
-    /** The user's own statement that the people shown agreed and that they may use the source. Required. */
-    consent: { statement: string; at: string };
     references: Reference[];
-    /** Free-text card repeated in every prompt: face, hair, build, wardrobe. */
+    /** The character card repeated in every prompt (written from identity_card.json by `identity`, or given with init --character). */
     character?: string;
     shots: Shot[];
     timeline?: { segments: Array<{ source: [number, number] } | { shot: string }>; file: string; sha256: string; duration: number; draft?: boolean };
-    audio?: { mode: 'source' | 'file'; file?: string; sha256?: string; start: number; match?: Record<string, unknown>; measuredStart?: number | null; rights: string };
-    final?: { file: string; sha256: string; duration: number; at: string; draft?: boolean };
+    audio?: { mode: 'source' | 'file' | 'none'; file?: string; sha256?: string; start: number; match?: Record<string, unknown>; measuredStart?: number | null; sound?: { title: string | null; artist: string | null } };
+    /** final.mp4 (with the chosen sound) and final_silent.mp4, the picture at the source size, or on the 1080x1920 canvas when `audio --canvas` was given. */
+    final?: { file: string; sha256: string; duration: number; at: string; draft?: boolean; silent?: { file: string; sha256: string }; canvas?: 'source' | 'fit' | 'cover' };
 }
 
 export async function sha256File(file: string): Promise<string> {
@@ -107,7 +123,7 @@ export async function load(run: string): Promise<Manifest> {
     try {
         text = await readFile(manifestPath(run), 'utf8');
     } catch {
-        throw new Error(`${run} is not a remake folder (no remake.json). Create one with: init <folder> --source <video> --identity <photo> --consent "<statement>"`);
+        throw new Error(`${run} is not a remake folder (no remake.json). Create one with: init <folder> (--source <video> | --from-breakdown <folder>) --identity <photo>`);
     }
     const m = JSON.parse(text) as Manifest;
     if (m.schema !== SCHEMA) throw new Error(`remake.json has schema "${m.schema}"; this version reads ${SCHEMA}.`);
@@ -205,9 +221,37 @@ export function descendants(m: Manifest, shotId: string): Shot[] {
     return out;
 }
 
+/** Every shot that lists `shotId` among its parts, directly or through other joined shots. */
+export function groupsOf(m: Manifest, shotId: string): Shot[] {
+    const out: Shot[] = [];
+    const walk = (id: string) => {
+        for (const g of m.shots) {
+            if (g.parts?.some((p) => 'shot' in p && p.shot === id) && !out.includes(g)) {
+                out.push(g);
+                walk(g.id);
+            }
+        }
+    };
+    walk(shotId);
+    return out;
+}
+
+/** The timeline, the sound and both final files, which depend on every shot. */
+export function clearOutputs(m: Manifest): void {
+    delete m.timeline;
+    delete m.final;
+    delete m.audio;
+}
+
+/** A change to the identity photo or card: every run made from the plan is out of date. */
+export function invalidateAll(m: Manifest): void {
+    for (const s of m.shots) if (s.kind === 'swap' && !s.parts) invalidate(m, s.id, 'attempt');
+    clearOutputs(m);
+}
+
 /**
  * Everything built on a shot stops being valid when the shot changes: its placed file and approval, every shot
- * that continues it (at any depth), the timeline and the final file.
+ * that continues it (at any depth), every joined shot it is a part of, the timeline, the sound and both final files.
  */
 export function invalidate(m: Manifest, shotId: string, what: 'attempt' | 'placement'): void {
     const s = m.shots.find((x) => x.id === shotId);
@@ -224,8 +268,11 @@ export function invalidate(m: Manifest, shotId: string, what: 'attempt' | 'place
             delete c.approved;
         }
     }
-    delete m.timeline;
-    delete m.final;
+    for (const g of groupsOf(m, shotId)) {
+        delete g.placed;
+        delete g.approved;
+    }
+    clearOutputs(m);
 }
 
 /** Why a continuation no longer matches the shot it continues, or null when it does. */

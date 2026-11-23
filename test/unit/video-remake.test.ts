@@ -1,5 +1,5 @@
 // instagram-video-remake: graphs, geometry, audio matching, the ComfyUI client and the ffmpeg steps.
-// The three fixtures under test/fixtures/remake are the graphs of runs that were kept, with file names,
+// The three fixtures under test/remake-graphs are the graphs of runs that were kept, with file names,
 // prompts and output names replaced: the builders must reproduce every other setting exactly.
 import { describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
@@ -13,10 +13,10 @@ import { Comfy, ComfyError, checkComfyUrl, failureOf, graphHash, outputsOf, pick
 import * as ff from '../../skills/instagram-video-remake/scripts/ff.ts';
 import { CONTINUE_DEFAULTS, MODELS, REQUIRED_NODES, SWAP_DEFAULTS, buildContinuation, continuationFrames, fillSwap, generatedArea, h3Length, tierCanvas, toPreparedPoint, type Graph } from '../../skills/instagram-video-remake/scripts/graphs.ts';
 import { main, parseArgs, parsePoint, parseRect } from '../../skills/instagram-video-remake/scripts/main.ts';
-import { checkId, descendants, invalidate, lockRun, parseSegments, staleContinuation, timelineGaps } from '../../skills/instagram-video-remake/scripts/manifest.ts';
+import { checkId, descendants, invalidate, invalidateAll, load, lockRun, parseSegments, save, staleContinuation, timelineGaps } from '../../skills/instagram-video-remake/scripts/manifest.ts';
 
 const ROOT = path.resolve(import.meta.dir, '..', '..');
-const fixture = (n: string): Graph => JSON.parse(readFileSync(path.join(ROOT, 'test', 'fixtures', 'remake', `${n}.json`), 'utf8'));
+const fixture = (n: string): Graph => JSON.parse(readFileSync(path.join(ROOT, 'test', 'remake-graphs', `${n}.json`), 'utf8'));
 const template = (): Graph => JSON.parse(readFileSync(path.join(ROOT, 'skills', 'instagram-video-remake', 'assets', 'workflows', 'h3_swap.api.json'), 'utf8'));
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'ig-remake-'));
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0 && spawnSync('ffmpeg', ['-hide_banner', '-encoders']).stdout?.toString().includes('libx264');
@@ -149,9 +149,26 @@ describe('remake command line and manifest helpers', () => {
         expect(checkId('far_2')).toBe('far_2');
         for (const bad of ['Far', '../x', '', 'a'.repeat(40)]) expect(() => checkId(bad)).toThrow();
     });
-    test('init refuses to start without a real consent statement', async () => {
-        await expect(main(['init', path.join(TMP, 'r0'), '--source', 'x.mp4', '--identity', 'y.jpg'])).rejects.toThrow(/--consent is required/);
-        await expect(main(['init', path.join(TMP, 'r0'), '--source', 'x.mp4', '--identity', 'y.jpg', '--consent', 'ok'])).rejects.toThrow(/real sentence/);
+    test('no consent or rights flag is required, and none is accepted', async () => {
+        const run = path.join(TMP, 'r0');
+        // The flags of the old skill are refused by name, before anything is read or created.
+        await expect(main(['init', run, '--source', 'x.mp4', '--identity', 'y.jpg', '--consent', 'The person agreed to appear in this video.'])).rejects.toThrow(/--consent is not a flag of this skill/);
+        await expect(main(['audio', run, '--rights', 'my own recording'])).rejects.toThrow(/--rights is not a flag of this skill/);
+        // Without them, init asks only for what it needs.
+        await expect(main(['init', run, '--source', 'x.mp4'])).rejects.toThrow(/--identity is required/);
+    });
+    test('a remake.json written by the old skill (consent, rights) still loads, and keeps its fields when saved', async () => {
+        const run = path.join(TMP, 'old');
+        const { mkdirSync, writeFileSync: wf } = await import('node:fs');
+        mkdirSync(run, { recursive: true });
+        const old = { schema: 'ig.remake.v1', created: 'x', source: { file: 's.mp4' }, references: [], consent: { statement: 'The person agreed to appear.', at: 'x' }, shots: [], audio: { mode: 'source', start: 0, rights: 'my own recording' } };
+        wf(path.join(run, 'remake.json'), JSON.stringify(old));
+        const m = await load(run);
+        expect(m.audio?.mode).toBe('source');
+        await save(run, m);
+        const back = JSON.parse(readFileSync(path.join(run, 'remake.json'), 'utf8'));
+        expect(back.consent).toBeDefined();
+        await main(['status', run, '--json']).catch(() => {});
     });
 });
 
@@ -403,11 +420,11 @@ describe.skipIf(!hasFfmpeg)('remake ffmpeg steps', () => {
         const src = make('flow.mp4', '360x640', 3, 'blue');
         const idPhoto = path.join(TMP, 'id.jpg');
         spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=white:s=64x64', '-frames:v', '1', idPhoto]);
-        await main(['init', run, '--source', src, '--identity', idPhoto, '--consent', 'The person in the photo agreed to appear in this test video.', '--json']);
+        await main(['init', run, '--source', src, '--identity', idPhoto, '--json']);
         const mf = path.join(run, 'remake.json');
         const m = JSON.parse(readFileSync(mf, 'utf8'));
         expect(m.schema).toBe('ig.remake.v1');
-        expect(m.consent.statement).toMatch(/agreed/);
+        expect(m.consent).toBeUndefined();
         // Stand in for a generated attempt of the stretch 1.0–2.0 s, sent as a crop.
         const gen = make('flowgen.mp4', '128x232', 1, 'red', 24);
         const { mkdirSync, copyFileSync } = await import('node:fs');
@@ -419,14 +436,14 @@ describe.skipIf(!hasFfmpeg)('remake ffmpeg steps', () => {
         await expect(main(['assemble', run, '--segments', 'source:0-1,shot:far,source:2-3'])).rejects.toThrow(/Not approved yet: far/);
         await main(['approve', run, '--shot', 'far', '--json']);
         await main(['assemble', run, '--segments', 'source:0-1,shot:far,source:2-3', '--json']);
-        await expect(main(['audio', run])).rejects.toThrow(/--rights is required/);
-        await main(['audio', run, '--rights', 'Review copy only, not for publication.', '--json']);
+        await main(['audio', run, '--json']);
         await main(['compare', run, '--json']);
         await main(['status', run, '--json']);
         const done = JSON.parse(readFileSync(mf, 'utf8'));
         expect(done.shots[0].approved.sha256).toBe(done.shots[0].placed.sha256);
         expect(Math.abs(done.timeline.duration - 3)).toBeLessThan(0.1);
-        expect(done.audio).toEqual({ mode: 'source', start: 0, rights: 'Review copy only, not for publication.' });
+        expect(done.audio).toMatchObject({ mode: 'source', start: 0 });
+        expect(done.audio.rights).toBeUndefined();
         expect(done.shots[0].placed.sha256).toBeDefined();
         expect((await ff.probe(path.join(run, 'shots', 'far', 'placed.mp4'))).frames).toBe(30);
         expect((await ff.probe(path.join(run, 'timeline.mp4'))).frames).toBe(90);
@@ -455,13 +472,13 @@ describe.skipIf(!hasFfmpeg)('remake ffmpeg steps', () => {
         const release = await lockRun(run);
         await expect(main(['approve', run, '--shot', 'far'])).rejects.toThrow(/Another command is working/);
         await release();
-        // A longer timeline than the source needs a recording and a stated basis; it is never looped.
+        // A timeline longer than the source still takes each piece's own source sound (here source 1-2 s a second time); a recording is for what the source has no sound for, and the sound is never looped.
         await main(['approve', run, '--shot', 'far', '--json']);
         await main(['assemble', run, '--segments', 'source:0-3,shot:far', '--json']);
-        await expect(main(['audio', run, '--rights', 'Review copy only, not for publication.'])).rejects.toThrow(/longer than the source's audio/);
+        await main(['audio', run, '--json']);
+        expect(Math.abs((await ff.probe(path.join(run, 'final.mp4'))).duration - 4)).toBeLessThan(0.1);
         const long = make('long.mp4', '64x64', 6, 'black');
-        await expect(main(['audio', run, '--file', long, '--start', '1'])).rejects.toThrow(/--rights is required/);
-        await main(['audio', run, '--file', long, '--start', '1', '--rights', 'My own recording, made for this test.', '--json']);
+        await main(['audio', run, '--file', long, '--start', '1', '--json']);
         expect(JSON.parse(readFileSync(mf, 'utf8')).audio).toMatchObject({ mode: 'file', start: 1 });
     }, 120_000);
 });
@@ -475,7 +492,8 @@ describe('remake state: what a change invalidates', () => {
             { id: 'other', kind: 'swap', start: 5, duration: 1, attempts: [attempt(1, 'O')], placed: { file: 'r', sha256: 'R', fromAttempt: 1 }, approved: { at: 'x', sha256: 'R' } },
         ],
         timeline: { segments: [], file: 't', sha256: 'T', duration: 1 },
-        final: { file: 'f', sha256: 'F', duration: 1, at: 'x' },
+        audio: { mode: 'source', start: 0 },
+        final: { file: 'f', sha256: 'F', duration: 1, at: 'x', silent: { file: 'g', sha256: 'G' } },
     });
     test('a new attempt clears the shot, its continuation, the timeline and the final file, and nothing else', () => {
         const m = manifest();
@@ -489,6 +507,7 @@ describe('remake state: what a change invalidates', () => {
         expect(m.shots[2].approved).toBeDefined();
         expect(m.timeline).toBeUndefined();
         expect(m.final).toBeUndefined();
+        expect(m.audio).toBeUndefined();
     });
     test('placing again clears the approval and the downstream files, not the continuation', () => {
         const m = manifest();
@@ -497,6 +516,20 @@ describe('remake state: what a change invalidates', () => {
         expect(m.shots[0].placed).toBeDefined();
         expect(m.shots[1].placed).toBeDefined();
         expect(m.final).toBeUndefined();
+        expect(m.audio).toBeUndefined();
+    });
+    test('a shot made of parts is cleared when a part changes; a new photo or card clears every run', () => {
+        const m = manifest();
+        m.shots.push({ id: 'whole', kind: 'swap', parts: [{ shot: 'close' }, { source: [60, 90] }], attempts: [], placed: { file: 'w', sha256: 'W', fromAttempt: 0 }, approved: { at: 'x', sha256: 'W' } });
+        invalidate(m, 'close', 'placement');
+        expect(m.shots[3].placed).toBeUndefined();
+        expect(m.shots[3].approved).toBeUndefined();
+        expect(m.shots[2].approved).toBeDefined();
+        const all = manifest();
+        all.shots.push({ id: 'whole', kind: 'swap', parts: [{ shot: 'close' }], attempts: [], placed: { file: 'w', sha256: 'W', fromAttempt: 0 }, approved: { at: 'x', sha256: 'W' } });
+        invalidateAll(all);
+        expect(all.shots.every((s: any) => !s.placed && !s.approved)).toBe(true);
+        expect([all.timeline, all.audio, all.final]).toEqual([undefined, undefined, undefined]);
     });
     test('a continuation built on an older version of its shot is reported', () => {
         const m = manifest();

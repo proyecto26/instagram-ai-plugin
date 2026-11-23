@@ -7,6 +7,20 @@
   `video_versions` falls back to `video_url`, then to the best video and audio of its DASH manifest (joined
   with ffmpeg, no re-encode). A login-required or empty answer now says to retry with the user's own
   signed-in session. `meta.json` gains `sensitivity_flags` (names only).
+- instagram-video-remake: from a source and one identity photo to a finished file with fewer steps. New
+  `identity` (the character card, written from the photo), `targets` (per stretch: a strip of the whole stretch
+  at 4 or more frames per second, the answers filled in by looking at it; seeds `first`, `last` or a time),
+  `plan` (swap or keep, point, crop, tier and a prompt built from the card and the targets, never typed by the
+  user) and `run` (`--resume`, `--auto-approve`; an attempt is reused only while the hashes of the photo, card,
+  target and plan entry still match). A shot over 10 s is cut into stretches that overlap by 8 frames and are
+  joined with a crossfade. `init --from-breakdown` also takes the sound Instagram credits and the shot review.
+  `audio` keeps the source's sound by default, each piece of the timeline taking its own source time range
+  (`--audio source|none|<file>`), and always writes `final.mp4` and `final_silent.mp4`; the picture keeps the
+  source size unless `--canvas fit|cover` exports 1080x1920. `--consent` and `--rights` are gone (the flags are
+  refused by name); a `remake.json` that carries `consent` or `rights` still loads. Shared logic with the TikTok
+  remake (`audio`, `cadence`, `comfy`, `ff`, `graphs`, `plan`, `stretch`) is pinned by hash in
+  `skills/instagram-video-remake/scripts/SHARED.sha256`.
+
 - breakdown: shot image times (`first_t`, `mid_t`, `last_t`, `strip_times`, burned labels) stay on the video
   clock when the video track starts late; only the seek uses the file's clock.
 - instagram-video-breakdown: `frames` reads the breakdown's working file (the constant-rate copy) and
@@ -19,9 +33,9 @@
 - instagram-video-remake: `init --from-breakdown <folder>` starts a run from a breakdown: its working file and
   frame cuts are adopted (nothing measured again); refused when the breakdown predates frame cuts or its file
   changed.
-- New skill `instagram-video-remake`: replace one person in a video you may remake, keeping the
+- New skill `instagram-video-remake`: replace one person in a video, keeping the
   performance, the scene and everyone else, with MiniMax H3 in a local ComfyUI. Commands: `doctor`,
-  `init` (requires a consent statement), `swap` (whole frame, or a crop around a small subject,
+  `init`, `swap` (whole frame, or a crop around a small subject,
   with a point to pick the person and an optional reversed pass), `continue` (extends a shot,
   anchored on its last frames), `place`, `approve`, `assemble`, `audio` (source sound, or a longer
   recording placed by waveform matching; never looped), `compare`, `status`. Everything is
