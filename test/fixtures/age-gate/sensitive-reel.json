@@ -1,0 +1,25 @@
+{
+  "items": [
+    {
+      "pk": "1000000000000000001",
+      "code": "SYNTHETIC1",
+      "media_type": 2,
+      "product_type": "clips",
+      "taken_at": 1700000000,
+      "user": { "username": "example_user" },
+      "caption": { "text": "synthetic caption #demo" },
+      "video_duration": 12.5,
+      "has_audio": true,
+      "sensitivity_friction_info": { "bloks_app_url": null, "should_have_sharing_friction": true },
+      "sharing_friction_info": { "should_have_sharing_friction": true, "bloks_app_url": null, "sharing_friction_payload": null },
+      "media_overlay_info": { "overlay_type": "sensitive_content", "overlay_text": "REDACTED" },
+      "is_sensitive": true,
+      "video_versions": [
+        { "type": 101, "width": 480, "height": 854, "url": "https://scontent.cdninstagram.com/v/REDACTED-low.mp4?sig=REDACTED" },
+        { "type": 102, "width": 720, "height": 1280, "url": "https://scontent.cdninstagram.com/v/REDACTED-high.mp4?sig=REDACTED" }
+      ],
+      "image_versions2": { "candidates": [{ "width": 640, "height": 1136, "url": "https://scontent.cdninstagram.com/v/REDACTED-cover.jpg?sig=REDACTED" }] }
+    }
+  ],
+  "status": "ok"
+}

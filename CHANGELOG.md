@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+- instagram-video-breakdown: `fetch` keeps age-restricted and sensitive-flagged reels. An item without
+  `video_versions` falls back to `video_url`, then to the best video and audio of its DASH manifest (joined
+  with ffmpeg, no re-encode). A login-required or empty answer now says to retry with the user's own
+  signed-in session. `meta.json` gains `sensitivity_flags` (names only).
 - breakdown: shot image times (`first_t`, `mid_t`, `last_t`, `strip_times`, burned labels) stay on the video
   clock when the video track starts late; only the seek uses the file's clock.
 - instagram-video-breakdown: `frames` reads the breakdown's working file (the constant-rate copy) and
